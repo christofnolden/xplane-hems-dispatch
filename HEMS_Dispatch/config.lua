@@ -1,4 +1,4 @@
--- HEMS Dispatch v1.1.4 configuration
+-- HEMS Dispatch v1.1.5 configuration
 -- This file can be reloaded from Plugins > HEMS Dispatch > Reload configuration.
 
 return {
@@ -150,7 +150,7 @@ return {
 
         -- OpenStreetMap standard tile server. Keep attribution visible in the map.
         tile_url = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        user_agent = "HEMS-Dispatch/1.1.4 (X-Plane 12; FlyWithLua NG+)",
+        user_agent = "HEMS-Dispatch/1.1.5 (X-Plane 12; FlyWithLua NG+)",
 
         -- curl is included with current Windows versions and commonly available on
         -- macOS/Linux. Downloads run asynchronously so X-Plane is not blocked.
@@ -174,11 +174,11 @@ return {
 
         -- Public OpenStreetMap Overpass API endpoint used for hospital POIs.
         overpass_url = "https://overpass-api.de/api/interpreter",
-        user_agent = "HEMS-Dispatch/1.1.4 (X-Plane 12; FlyWithLua NG+)",
+        user_agent = "HEMS-Dispatch/1.1.5 (X-Plane 12; FlyWithLua NG+)",
 
         curl_executable = (SYSTEM == "IBM") and "curl.exe" or "curl",
-        connect_timeout_seconds = 5,
-        request_timeout_seconds = 35,
+        connect_timeout_seconds = 10,
+        request_timeout_seconds = 120,
 
         -- Successful hospital datasets are cached persistently. Reopening the
         -- Hospitals window only recalculates distances/sorting from the current

@@ -597,6 +597,13 @@ function M.new_custom_mission(options)
 end
 
 function M.end_mission(silent)
+    local waypoint_cleared = HEMS.movingmap and HEMS.movingmap.clear_custom_waypoint
+        and HEMS.movingmap.clear_custom_waypoint()
+    if waypoint_cleared and not HEMS.active_mission then
+        HEMS.status_message = "Custom waypoint cleared."
+        if not silent then HEMS.ui.show_info() end
+        return
+    end
     HEMS.rescuex.destroy_scene()
     HEMS.active_mission = nil
     if HEMS.movingmap and HEMS.movingmap.clear_mission_route then

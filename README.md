@@ -1,6 +1,6 @@
 # HEMS Dispatch for X-Plane 12
 
-**Version:** 1.1.4
+**Version:** 1.1.5
 
 HEMS Dispatch generates random HEMS missions for X-Plane 12. Mission locations are derived from the installed **SimHeaven X-World Europe road network**, while emergency vehicles are loaded from **RescueX_Lib** and placed along the actual road geometry.
 
@@ -18,7 +18,7 @@ HEMS Dispatch generates random HEMS missions for X-Plane 12. Mission locations a
 - **Integrated OpenStreetMap Moving Map** with a responsive, scrollbar-free layout and selectable **North Up / Heading Up** orientation
 - **Persistent flight track** showing the actually flown route across flights/reloads until manually reset, now with reset confirmation
 - **Black dashed heading prediction** from the aircraft position, extending approximately two minutes of travel at the current groundspeed
-- **Red Direct-To navigation** with a fixed route start for active missions, the saved home base, and selected hospitals
+- **Red Direct-To navigation** with a fixed route start for active missions, the saved home base, selected hospitals, and custom waypoints
 - **Persistent Base Position** with a one-click **Direct to base** function in the Moving Map
 - **Hospital Direct-To** with nearby OpenStreetMap hospitals sorted by distance, initially within 50 km and optionally extended to 100 km
 - Free map panning, zoom and **Follow Aircraft** mode
@@ -130,13 +130,16 @@ The compact toolbar provides:
 - Hospital/Cross icon — open the **Hospitals** list and select a hospital Direct-To
 - **New random mission** — generate a random mission; asks for confirmation before replacing an active mission
 - **New custom mission** — choose **Medical emergency** or **Traffic accident**, then click the map to pick the mission location; asks for confirmation before replacing an active mission
-- **End mission** — end an active mission after confirmation
+- **New custom waypoint** — click any map location to set a navigation-only Direct-To without creating an emergency scene
+- **End mission** — end an active mission after confirmation, or clear a standalone custom waypoint
 
 To create a **custom mission**, press **New custom mission**, select the emergency type, and then click the desired point on the map. A selection banner stays visible until you click a location or press **Cancel selection**. Zoom and pan before picking the location as needed. The plugin searches up to **1 km** around the click (configurable through `dispatch.custom_road_search_radius_km`) for the closest usable SimHeaven road and places the emergency scene there; it does not place vehicles on arbitrary terrain. Custom locations may lie **outside `dispatch.min_radius_km` and `dispatch.max_radius_km`**. If no suitable road/terrain/scene is found, HEMS Dispatch reports the problem without placing emergency vehicles. As with random missions, preparing an uncached SimHeaven road tile may briefly take time. All mission creation still runs in the safe pre-flightloop rather than inside the map renderer. Canceling the choice of mission type or map location leaves an existing mission untouched. The confirmation dialogs for replacing or ending an active mission and resetting the recorded flight track also offer **No** to leave everything unchanged.
 
+To create a **custom waypoint**, press **New custom waypoint** next to **New custom mission**, then click the desired location in North Up or Heading Up. Zoom and pan before selecting if needed; **Cancel selection** keeps the previous route. The red Direct-To ends at the exact clicked coordinate, including off-road locations or water, without a road search, terrain validation, dispatch radius restriction or RescueX objects. The status overlay shows **Custom waypoint** with live bearing, distance, groundspeed and ETA. An existing mission scene stays active; the waypoint only replaces its navigation route. **End mission** removes the waypoint (and ends an active mission after the existing confirmation). A new random/custom mission, a new custom waypoint, or selecting a Hospital, Base or Active mission Direct-To replaces the waypoint; it is not restored after cancelling another route. Waypoints are temporary and are not saved across script reloads.
+
 Drag the map with the left mouse button to freely move the map in either orientation; this automatically disables Follow Aircraft. The helicopter position is shown live and the active mission is marked as the destination. Heading Up also works while freely panning the map. **After successfully generating a random or custom mission**, the Moving Map centers on the actual emergency scene at zoom level `moving_map.mission_preview_zoom` (default **16**) for landing-zone reconnaissance; **Follow Aircraft** is temporarily disabled. Press the navigation/follow icon whenever you want to return to the helicopter. A rotated map requires the FlyWithLua ImGui `DrawList_AddImageQuad` binding; if unavailable, HEMS Dispatch keeps the safe North Up display.
 
-The **Direct-To line is red (`#ff0000`)**. For Mission, Base and Hospital Direct-To routes, the helicopter position is captured once when the Direct-To is set and becomes the **fixed start point** of that route. The line therefore remains anchored to that position while the helicopter, Moving Map and orange flight track continue to move normally. Bearing, distance, groundspeed and ETA in the status overlay remain live values based on the helicopter's current position.
+The **Direct-To line is red (`#ff0000`)**. For Mission, Base, Hospital and Custom Waypoint Direct-To routes, the helicopter position is captured once when the Direct-To is set and becomes the **fixed start point** of that route. The line therefore remains anchored to that position while the helicopter, Moving Map and orange flight track continue to move normally. Bearing, distance, groundspeed and ETA in the status overlay remain live values based on the helicopter's current position.
 
 Press the bullseye icon (**Direct to Active mission**) at any time during an active mission to remove the current Direct-To override, capture the helicopter's current position as a new fixed start point, and draw a new route to the active mission. This can be used after navigating to the Base/Hospital or after a significant course deviation.
 
@@ -186,11 +189,11 @@ Press **Load more (up to 100 km)** to load/use the separate 100 km dataset. A ne
 Selecting a hospital:
 
 - closes the hospital selection window,
-- disables an active Direct to base route,
+- disables an active Direct to base route and clears any custom waypoint,
 - captures the helicopter position at selection time as the fixed Hospital Direct-To start and activates the red Direct-To line to the selected hospital center, and
 - shows the hospital name, bearing, distance, groundspeed and ETA in the Moving Map overlay.
 
-If hospital navigation is active, reopening the Hospitals window shows **Cancel direction to hospital** at the top. Cancelling removes the hospital override and returns navigation to the active mission when one exists. Starting a new mission also clears any active Base/Hospital Direct-To override.
+If hospital navigation is active, reopening the Hospitals window shows **Cancel direction to hospital** at the top. Cancelling removes the hospital override and returns navigation to the active mission when one exists. Starting a new mission also clears any active Base/Hospital/Custom Waypoint Direct-To override.
 
 Hospital results are cached persistently under `HEMS_Dispatch/cache/` and are only refreshed explicitly with **Reload hospital list** (or when no matching cache exists yet).
 
@@ -263,7 +266,7 @@ The edition selects the corresponding scenery folder automatically. Only if your
 
 **Cache upgrade:** HEMS uses HRI-v3 with a profile identifier (`standard-v1` / `pro-v1`). Existing HRI-v2 tiles are rebuilt automatically on first use. Switching editions or changing the mapping revision also invalidates the affected road caches. This may take longer for Pro tiles because many additional residential roads are indexed. The unrelated OSM map tile and hospital caches are unchanged.
 
-**Updating from v1.1.3:** Keep a copy of your customized `config.lua`. The v1.1.4 example uses `edition` instead of a mandatory folder name. Older folder-only configurations continue to work for the two official scenery folder names (including automatic edition detection).
+**Updating from v1.1.3:** Keep a copy of your customized `config.lua`. The current example uses `edition` instead of a mandatory folder name. Older folder-only configurations continue to work for the two official scenery folder names (including automatic edition detection).
 
 Configuration changes can be applied without restarting X-Plane using:
 
@@ -303,7 +306,7 @@ SimHeaven X-World Europe, RescueX_Lib, FlyWithLua NG+ and OpenStreetMap are sepa
 
 # HEMS Dispatch für X-Plane 12
 
-**Version:** 1.1.4
+**Version:** 1.1.5
 
 HEMS Dispatch erzeugt zufällige HEMS-Einsätze für X-Plane 12. Die Einsatzorte werden aus dem installierten **SimHeaven X-World Europe Straßennetz** abgeleitet. Einsatzfahrzeuge werden aus **RescueX_Lib** geladen und entlang des tatsächlichen Straßenverlaufs platziert.
 
@@ -321,7 +324,7 @@ HEMS Dispatch erzeugt zufällige HEMS-Einsätze für X-Plane 12. Die Einsatzorte
 - **Integrierte OpenStreetMap Moving Map** mit responsivem, scrollbar-freiem Layout und umschaltbarer **North Up / Heading Up**-Ausrichtung
 - **Persistente Flugspur**, die die tatsächlich geflogene Route über Flüge/Reloads hinweg bis zum manuell bestätigten Zurücksetzen erhält
 - **Schwarz gestrichelte Heading-Prognose** ab der aktuellen Hubschrauberposition über rund zwei Minuten Flugstrecke anhand der momentanen Groundspeed
-- **Rote Direct-To-Navigation** mit festem Routenstart zur aktiven Einsatzstelle, zur gespeicherten Heimatbasis und zu ausgewählten Krankenhäusern
+- **Rote Direct-To-Navigation** mit festem Routenstart zur aktiven Einsatzstelle, zur gespeicherten Heimatbasis, zu ausgewählten Krankenhäusern und zu frei gewählten Wegpunkten
 - **Persistente Base Position** mit **Direct to base** über einen Haus-Button in der Moving Map
 - **Hospital Direct-To** mit Krankenhäusern aus OpenStreetMap, nach Entfernung sortiert; zunächst 50 km, optional erweiterbar auf 100 km
 - Freies Verschieben der Karte, Zoom und **Follow Aircraft**
@@ -435,15 +438,18 @@ Die kompakte Toolbar bietet:
 - Krankenhaus-/Kreuz-Symbol — die **Hospitals**-Liste öffnen und ein Krankenhaus als Direct-To-Ziel auswählen
 - **New random mission** — zufälligen Einsatz erzeugen; bei aktivem Einsatz mit Bestätigungsdialog
 - **New custom mission** — **Medical emergency** oder **Traffic accident** auswählen und anschließend die Position auf der Karte anklicken; bei aktivem Einsatz mit Bestätigungsdialog
-- **End mission** — aktiven Einsatz nach Bestätigung beenden
+- **New custom waypoint** — beliebigen Kartenpunkt als reines Direct-To-Ziel ohne Einsatzszene auswählen
+- **End mission** — aktiven Einsatz nach Bestätigung beenden oder einen eigenständigen Custom Waypoint löschen
 
 Für einen **manuellen Einsatz** zunächst **New custom mission** wählen, dann den Einsatztyp auswählen und anschließend auf die gewünschte Kartenposition klicken. Bis zum Klick oder **Cancel selection** bleibt eine Einblendung sichtbar. Die Karte kann vorher gezoomt und verschoben werden. Das Plugin sucht im Umkreis von standardmäßig **1 km** (`dispatch.custom_road_search_radius_km`) die nächstgelegene geeignete SimHeaven-Straße; Fahrzeuge werden also nicht blind auf Gelände platziert. Die manuelle Position darf **außerhalb der Werte `dispatch.min_radius_km` und `dispatch.max_radius_km`** liegen. Falls kein geeigneter Straßen-/Terrainstandort gefunden wird, erscheint eine Fehlermeldung statt einer instabilen oder falschen Einsatzstelle. Die eigentliche Erzeugung wird weiterhin sicher außerhalb des ImGui-Zeichen-Callbacks ausgeführt. Wird die Auswahl abgebrochen, bleibt ein bestehender Einsatz bestehen. Auch alle Bestätigungsdialoge zum Ersetzen/Beenden eines Einsatzes oder Löschen der Flugspur lassen sich mit **No** ohne Änderungen schließen.
 
+Für einen **Custom Waypoint** auf **New custom waypoint** direkt neben **New custom mission** klicken und anschließend die gewünschte Position in North Up oder Heading Up auswählen. Vorher kann die Karte verschoben und gezoomt werden; **Cancel selection** lässt die bisherige Route bestehen. Die rote Direct-To-Linie endet exakt an der angeklickten Koordinate, auch abseits von Straßen oder auf Wasser, ohne Straßen-/Terrainprüfung, Dispatch-Radiusbegrenzung oder RescueX-Objekte. Das Status-Overlay zeigt **Custom waypoint** mit Live-Werten für Bearing, Distanz, Groundspeed und ETA. Ein bestehender Einsatz bleibt aktiv; nur seine Navigationsroute wird ersetzt. **End mission** löscht den Wegpunkt (und beendet nach der bisherigen Bestätigung einen aktiven Einsatz). Ein neuer zufälliger/manueller Einsatz, ein neuer Custom Waypoint oder die Auswahl einer Hospital-, Base- oder Active-mission-Route ersetzt den Wegpunkt; nach dem Abbrechen einer anderen Route wird er nicht wiederhergestellt. Wegpunkte sind temporär und werden nicht über Script-Reloads hinweg gespeichert.
+
 Die Karte lässt sich in beiden Ausrichtungen mit gedrückter linker Maustaste frei verschieben; dadurch wird Follow Aircraft automatisch deaktiviert. Heading Up funktioniert auch bei freier Kartenverschiebung. Die aktuelle Hubschrauberposition wird live dargestellt und die aktive Einsatzstelle als Ziel markiert. **Nach jeder erfolgreich erzeugten zufälligen oder manuellen Mission** wird die Moving Map auf die tatsächliche Einsatzstelle bei `moving_map.mission_preview_zoom` (standardmäßig **16**) zentriert, damit der Landeplatz vor dem Abflug betrachtet werden kann. **Follow Aircraft** ist dafür vorübergehend deaktiviert; mit dem bisherigen Follow-Button wird die Karte wieder auf den Hubschrauber zentriert. Für gedrehte Kartentexturen wird die ImGui-Funktion `DrawList_AddImageQuad` benötigt; fehlt sie in einer FlyWithLua-Version, bleibt die sichere North-Up-Ansicht aktiv.
 
-Die **Direct-To-Linie ist rot (`#ff0000`)**. Für Mission-, Base- und Hospital-Direct-To wird die Hubschrauberposition beim Setzen der jeweiligen Route einmalig gespeichert und bildet anschließend den **festen Startpunkt** dieser Route. Die Linie bleibt damit an dieser Position verankert, während sich Hubschrauberposition, Moving Map und orange Flugspur weiterhin normal aktualisieren. Bearing, Distanz, Groundspeed und ETA im Status-Overlay bleiben Live-Werte auf Basis der aktuellen Hubschrauberposition.
+Die **Direct-To-Linie ist rot (`#ff0000`)**. Für Mission-, Base-, Hospital- und Custom-Waypoint-Direct-To wird die Hubschrauberposition beim Setzen der jeweiligen Route einmalig gespeichert und bildet anschließend den **festen Startpunkt** dieser Route. Die Linie bleibt damit an dieser Position verankert, während sich Hubschrauberposition, Moving Map und orange Flugspur weiterhin normal aktualisieren. Bearing, Distanz, Groundspeed und ETA im Status-Overlay bleiben Live-Werte auf Basis der aktuellen Hubschrauberposition.
 
-Mit dem Fadenkreuz-/Zielsymbol (**Direct to Active mission**) kann während eines aktiven Einsatzes jederzeit die aktuelle Direct-To-Route ersetzt werden. Dabei werden Base-/Hospital-Overrides deaktiviert, die aktuelle Heli-Position als neuer fester Startpunkt gespeichert und von dort eine neue Route zur aktiven Einsatzstelle gezeichnet. Das eignet sich beispielsweise nach einer größeren Kursabweichung oder nach einer zwischenzeitlichen Navigation zur Base bzw. zu einem Krankenhaus.
+Mit dem Fadenkreuz-/Zielsymbol (**Direct to Active mission**) kann während eines aktiven Einsatzes jederzeit die aktuelle Direct-To-Route ersetzt werden. Dabei werden Base-/Hospital-/Custom-Waypoint-Overrides deaktiviert, die aktuelle Heli-Position als neuer fester Startpunkt gespeichert und von dort eine neue Route zur aktiven Einsatzstelle gezeichnet. Das eignet sich beispielsweise nach einer größeren Kursabweichung oder nach einer zwischenzeitlichen Navigation zur Base bzw. zu einem Krankenhaus.
 
 Mit dem Haus-Symbol wird das Ziel auf die gespeicherte Base Position umgeschaltet. Dabei wird die aktuelle Heli-Position einmalig als fester Startpunkt der Base-Route gespeichert. Ein erneuter Klick deaktiviert **Direct to base** und schaltet – sofern vorhanden – wieder auf den aktiven Einsatz zurück. Beim Start eines neuen Einsatzes wird Direct to base automatisch deaktiviert und ein neues festes Mission-Direct-To von der zu diesem Zeitpunkt aktuellen Heli-Position erzeugt.
 
@@ -491,11 +497,11 @@ Mit **Load more (up to 100 km)** wird der separate 100-km-Datensatz geladen bzw.
 Die Auswahl eines Krankenhauses:
 
 - schließt das Krankenhausfenster automatisch,
-- deaktiviert eine aktive Direct-to-base-Route,
+- deaktiviert eine aktive Direct-to-base-Route und löscht einen Custom Waypoint,
 - speichert die aktuelle Heli-Position beim Auswählen als festen Startpunkt der Hospital-Route, aktiviert die rote Direct-To-Linie zur Mitte des ausgewählten Krankenhauses und
 - zeigt Krankenhausname, Bearing, Entfernung, Groundspeed und ETA im Moving-Map-Overlay.
 
-Ist bereits eine Krankenhausnavigation aktiv, steht beim erneuten Öffnen der Hospitals-Liste **Cancel direction to hospital** ganz oben. Das Abbrechen entfernt das Krankenhaus-Ziel und wechselt zu einer aktiven Einsatzroute zurück, sofern ein Einsatz vorhanden ist. Auch ein neuer Einsatz entfernt automatisch eine aktive Base-/Hospital-Direct-To-Übersteuerung.
+Ist bereits eine Krankenhausnavigation aktiv, steht beim erneuten Öffnen der Hospitals-Liste **Cancel direction to hospital** ganz oben. Das Abbrechen entfernt das Krankenhaus-Ziel und wechselt zu einer aktiven Einsatzroute zurück, sofern ein Einsatz vorhanden ist. Auch ein neuer Einsatz entfernt automatisch eine aktive Base-/Hospital-/Custom-Waypoint-Direct-To-Übersteuerung.
 
 Krankenhausergebnisse werden persistent unter `HEMS_Dispatch/cache/` gespeichert und nur über **Reload hospital list** (oder bei fehlendem passenden Cache) erneut über Overpass geladen.
 

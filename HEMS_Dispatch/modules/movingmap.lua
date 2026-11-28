@@ -19,6 +19,8 @@ M.base_route_start = nil
 M.hospital_target = nil
 M.hospital_route_start = nil
 M.mission_route_start = nil
+M.waypoint_target = nil
+M.waypoint_route_start = nil
 M.nav = {
     valid = false,
     lat = nil,
@@ -48,7 +50,7 @@ M.last_canvas_height = 0
 M.last_visible_tiles = {}
 M.warned_pan_unavailable = false
 -- Single in-map dialog state: confirmation, custom mission type selection, or
--- a pending user map click. No mission scene work happens in the draw callback.
+-- a pending user map click (custom mission or waypoint). No mission scene work happens in the draw callback.
 M.dialog = nil
 M.custom_pick_type = nil
 M.custom_mouse_down = nil
@@ -139,6 +141,10 @@ local function update_nav(force)
         target_lat = M.base_position.lat
         target_lon = M.base_position.lon
         target_kind = "base"
+    elseif M.waypoint_target then
+        target_lat = M.waypoint_target.lat
+        target_lon = M.waypoint_target.lon
+        target_kind = "waypoint"
     elseif mission then
         target_lat = mission.lat
         target_lon = mission.lon
@@ -299,6 +305,59 @@ function M.clear_direct_to_base()
     return true
 end
 
+-- Remove the temporary route and any unfinished waypoint selection without
+-- touching mission scenes, tracks or persisted data.
+local function reset_waypoint()
+    local changed = M.waypoint_target ~= nil or M.waypoint_route_start ~= nil
+        or M.custom_pick_type == "waypoint"
+    M.waypoint_target = nil
+    M.waypoint_route_start = nil
+    if M.custom_pick_type == "waypoint" then
+        M.custom_pick_type = nil
+        M.custom_mouse_down = nil
+        M.custom_mouse_moved = false
+    end
+    return changed
+end
+
+function M.clear_custom_waypoint()
+    local changed = reset_waypoint()
+    if changed then
+        HEMS.log("Moving Map: Custom waypoint cleared.")
+        update_nav(true)
+        update_info(true)
+    end
+    return changed
+end
+
+function M.set_custom_waypoint(lat, lon)
+    lat, lon = tonumber(lat), tonumber(lon)
+    if not lat or not lon or lat ~= lat or lon ~= lon
+        or lat < -90 or lat > 90 or lon < -180 or lon > 180 then
+        return false, "invalid waypoint coordinates"
+    end
+    local start_lat, start_lon = tonumber(LATITUDE), tonumber(LONGITUDE)
+    if not start_lat or not start_lon or start_lat ~= start_lat or start_lon ~= start_lon
+        or start_lat < -90 or start_lat > 90 or start_lon < -180 or start_lon > 180 then
+        return false, "current helicopter position is unavailable"
+    end
+
+    -- Pure navigation: do not query roads or terrain or create RescueX objects.
+    reset_waypoint()
+    M.direct_to_base = false
+    M.base_route_start = nil
+    M.hospital_target = nil
+    M.hospital_route_start = nil
+    M.waypoint_target = { lat = lat, lon = lon }
+    M.waypoint_route_start = { lat = start_lat, lon = start_lon }
+    HEMS.status_message = "Direct to custom waypoint set."
+    HEMS.log(string.format("Moving Map: Custom waypoint Direct-To set from %.8f/%.8f to %.8f/%.8f.",
+        start_lat, start_lon, lat, lon))
+    update_nav(true)
+    update_info(true)
+    return true
+end
+
 function M.has_hospital_target()
     return M.hospital_target ~= nil
 end
@@ -317,6 +376,7 @@ function M.set_hospital_target(hospital)
         return false, "current helicopter position is unavailable"
     end
 
+    reset_waypoint()
     M.direct_to_base = false
     M.base_route_start = nil
     M.hospital_target = {
@@ -390,6 +450,7 @@ function M.set_direct_to_active_mission(options)
     M.base_route_start = nil
     M.hospital_target = nil
     M.hospital_route_start = nil
+    reset_waypoint()
     M.mission_route_start = { lat = lat, lon = lon }
 
     if options.announce ~= false then
@@ -409,7 +470,8 @@ function M.set_direct_to_active_mission(options)
 end
 
 function M.clear_navigation_override()
-    local changed = M.direct_to_base or M.base_route_start ~= nil or M.hospital_target ~= nil or M.hospital_route_start ~= nil
+    local waypoint_changed = reset_waypoint()
+    local changed = waypoint_changed or M.direct_to_base or M.base_route_start ~= nil or M.hospital_target ~= nil or M.hospital_route_start ~= nil
     M.direct_to_base = false
     M.base_route_start = nil
     M.hospital_target = nil
@@ -446,6 +508,7 @@ function M.toggle_direct_to_base()
         return false, "current helicopter position is unavailable"
     end
 
+    reset_waypoint()
     M.hospital_target = nil
     M.hospital_route_start = nil
     M.direct_to_base = true
@@ -994,6 +1057,15 @@ local function draw_status_overlay(canvas_x, canvas_y, width, height)
             M.nav.groundspeed_kt or 0,
             format_eta(M.nav.eta_seconds)
         )
+    elseif M.nav.target_kind == "waypoint" and M.nav.bearing_true_deg and M.nav.distance_nm then
+        title = "Custom waypoint"
+        details = string.format(
+            "BRG %03d°T   %.1f NM   GS %.0f kt   ETA %s",
+            math.floor(M.nav.bearing_true_deg + 0.5) % 360,
+            M.nav.distance_nm,
+            M.nav.groundspeed_kt or 0,
+            format_eta(M.nav.eta_seconds)
+        )
     elseif mission and M.nav.bearing_true_deg and M.nav.distance_nm then
         title = mission.name
         details = string.format(
@@ -1043,6 +1115,11 @@ end
 local function toolbar_action(action)
     if action == "reset_track" then
         M.dialog = { kind = "confirm", action = action }
+    elseif action == "waypoint" then
+        M.dialog = nil
+        M.custom_pick_type = "waypoint"
+        M.custom_mouse_down = nil
+        M.custom_mouse_moved = false
     elseif action == "custom" then
         if HEMS.active_mission then
             M.dialog = { kind = "confirm", action = action }
@@ -1056,6 +1133,10 @@ local function toolbar_action(action)
             M.dialog = nil
             M.custom_pick_type = nil
             request_map_action("new_mission", { show_info_on_success = false })
+        elseif M.waypoint_target or M.custom_pick_type == "waypoint" then
+            -- A standalone waypoint is navigation only, not a rescue scene.
+            M.dialog = nil
+            request_map_action("end_mission", { show_info_on_success = false })
         end
     end
 end
@@ -1154,8 +1235,9 @@ end
 local function draw_toolbar()
     local available_w = select(1, content_region_avail())
     local x, y = imgui.GetCursorScreenPos()
-    local two_rows = available_w < 725
-    local toolbar_h = two_rows and 68 or 38
+    local two_rows = available_w < 895
+    local narrow = available_w < 600
+    local toolbar_h = narrow and 100 or (two_rows and 68 or 38)
     -- FlyWithLua's child canvas keeps a small internal right-side inset even
     -- when its scrollbars are visually hidden. Match that visible canvas width
     -- so the toolbar panel ends exactly at the map edge.
@@ -1207,6 +1289,7 @@ local function draw_toolbar()
     local mission_direct_active = HEMS.active_mission ~= nil
         and not M.direct_to_base
         and M.hospital_target == nil
+        and M.waypoint_target == nil
         and M.mission_route_start ~= nil
     local mission_tooltip = HEMS.active_mission
         and "Direct to Active mission"
@@ -1240,13 +1323,28 @@ local function draw_toolbar()
     if draw_text_button("New random mission", 136, "primary") then
         toolbar_action("random")
     end
-    imgui.SameLine()
+    if narrow then
+        -- Keep the two custom controls adjacent even at the minimum width.
+        imgui.SameLine()
+        if draw_text_button("End mission", 100, "danger") then
+            toolbar_action("end")
+        end
+        imgui.SetCursorScreenPos(x + 6, y + 69)
+    else
+        imgui.SameLine()
+    end
     if draw_text_button("New custom mission", 142, "primary") then
         toolbar_action("custom")
     end
     imgui.SameLine()
-    if draw_text_button("End mission", 100, "danger") then
-        toolbar_action("end")
+    if draw_text_button("New custom waypoint", 164, "primary") then
+        toolbar_action("waypoint")
+    end
+    if not narrow then
+        imgui.SameLine()
+        if draw_text_button("End mission", 100, "danger") then
+            toolbar_action("end")
+        end
     end
 
     -- Explicitly advance to the end of the toolbar panel. This prevents hidden
@@ -1429,7 +1527,7 @@ local function handle_custom_map_click(canvas_x, canvas_y, width, height, center
     if not M.custom_pick_type or M.dialog then return end
     if not (imgui.IsMouseClicked and imgui.IsMouseReleased and imgui.GetMousePos) then
         M.custom_pick_type = nil
-        HEMS.status_message = "Custom mission selection requires FlyWithLua mouse click/release support."
+        HEMS.status_message = "Custom map selection requires FlyWithLua mouse click/release support."
         HEMS.log("Moving Map: " .. HEMS.status_message)
         return
     end
@@ -1456,7 +1554,14 @@ local function handle_custom_map_click(canvas_x, canvas_y, width, height, center
                 canvas_x, canvas_y, width, height)
             if lat and lon and lat == lat and lon == lon then
                 local mission_id = M.custom_pick_type
-                if request_map_action("custom_mission", {
+                if mission_id == "waypoint" then
+                    -- Like Base/Hospital Direct-To, this only updates Lua navigation state.
+                    local ok, err = M.set_custom_waypoint(lat, lon)
+                    if not ok then
+                        HEMS.status_message = "Custom waypoint could not be set: " .. tostring(err)
+                        HEMS.log("Moving Map: " .. HEMS.status_message)
+                    end
+                elseif request_map_action("custom_mission", {
                     mission_id = mission_id, lat = lat, lon = lon, show_info_on_success = false
                 }) then
                     M.custom_pick_type = nil
@@ -1477,8 +1582,9 @@ local function draw_custom_map_prompt(canvas_x, canvas_y, width)
     imgui.SetCursorScreenPos(x + 9, y + 7)
     imgui.TextUnformatted("Click on the map to set the position")
     imgui.SetCursorScreenPos(x + 9, y + 25)
-    imgui.TextUnformatted(M.custom_pick_type == "traffic_accident"
-        and "for your custom traffic accident." or "for your custom medical emergency.")
+    imgui.TextUnformatted(M.custom_pick_type == "waypoint" and "for your custom Direct-To waypoint."
+        or (M.custom_pick_type == "traffic_accident"
+        and "for your custom traffic accident." or "for your custom medical emergency."))
     imgui.SetCursorScreenPos(x + 9, y + 47)
     if draw_text_button("Cancel selection##hems_cancel_pick", 148, "normal") then
         M.custom_pick_type = nil
@@ -1557,6 +1663,8 @@ local function draw_map_canvas(width, height)
             route_start = M.base_route_start
         elseif M.nav.target_kind == "hospital" then
             route_start = M.hospital_route_start
+        elseif M.nav.target_kind == "waypoint" then
+            route_start = M.waypoint_route_start
         end
 
         local route_start_x, route_start_y = aircraft_x, aircraft_y

@@ -2,6 +2,21 @@
 
 All notable changes to HEMS Dispatch are documented in this file.
 
+## 1.1.5 — 2026-11-29
+
+### Added
+- Added **New custom waypoint** next to **New custom mission** in the Moving Map. Select any map coordinate in North Up or Heading Up to create a navigation-only Direct-To, without road snapping, terrain validation, dispatch radius restrictions or RescueX scene generation.
+- Reused the existing red Direct-To line, fixed route start and live bearing, distance, groundspeed and ETA for custom waypoints.
+- Added waypoint cancellation/replacement via **End mission**, new missions, new waypoints and Hospital/Base/Active mission Direct-To selection. Existing active mission scenes remain intact while navigating to a waypoint.
+- Added a standalone Lua regression test for waypoint navigation and lifecycle.
+
+### Changed
+- Adapted toolbar wrapping to keep both custom buttons adjacent on narrow windows.
+- Updated version metadata and English/German README. Existing mission generation, scenery profiles, cache formats, tracking and other navigation behavior are unchanged.
+- Increase Overpass API connection timeout from 5 to 10 seconds.
+- Increase hospital data request timeout from 35 to 120 seconds.
+- Improve hospital data retrieval reliability during slow Overpass API responses.
+
 ## 1.1.4 — 2026-11-07
 
 ### Added
